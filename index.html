@@ -196,17 +196,49 @@
     let usageCounts = JSON.parse(localStorage.getItem('canteen_item_usage')) || {};
 
     async function loadMenu() {
+      const container = document.getElementById('menu-container');
+    
+      // 1. Guard against unconfigured API URL
+      if (!API_URL || API_URL.includes("YOUR_APPS_SCRIPT_WEB_APP_URL_HERE")) {
+        container.innerText = "Error: Please replace API_URL with your published Google Apps Script URL.";
+        return;
+      }
+    
       try {
-        // redirect: 'follow' ensures browser follows Google's 302 redirect URL
-        const response = await fetch(API_URL, { redirect: 'follow' });
-        if (!response.ok) throw new Error('Network response failed');
-        
-        menuData = await response.json();
+        // 2. Fetch with explicit redirect and CORS settings
+        const response = await fetch(API_URL, {
+          method: "GET",
+          redirect: "follow",
+        });
+    
+        if (!response.ok) {
+          throw new Error(`HTTP Error Status: ${response.status}`);
+        }
+    
+        // 3. Parse JSON safely
+        const data = await response.json();
+    
+        if (!Array.isArray(data) || data.length === 0) {
+          container.innerText = "Menu loaded, but no items were found in the Google Sheet.";
+          return;
+        }
+    
+        // 4. Update state and render UI
+        menuData = data;
         renderQuickChips();
         renderMenu(menuData);
+    
       } catch (err) {
-        console.error(err);
-        document.getElementById('menu-container').innerText = 'Failed to load menu. Check Web App URL or permissions.';
+        console.error("loadMenu error:", err);
+        container.innerHTML = `
+          <div style="color: #ef4444; font-weight: bold; text-align: center; padding: 20px;">
+            Failed to load menu.<br>
+            <span style="font-size: 13px; font-weight: normal; color: #64748b;">
+              ${err.message}<br><br>
+              Ensure Web App is deployed with Access set to <b>"Anyone"</b>.
+            </span>
+          </div>
+        `;
       }
     }
 
