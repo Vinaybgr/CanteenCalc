@@ -188,7 +188,8 @@
 
   <script>
     // REPLACE WITH YOUR GOOGLE APPS SCRIPT WEB APP URL
-    const API_URL = "https://script.google.com/macros/s/AKfycbyrktBYh7ifRERmw8eeS84GzZQllXsS5Fv8-jP47pTyAXuM6vsx91khpWoKs1OEli6X/exec";
+    // REPLACE WITH YOUR PUBLISHED WEB APP URL
+    const API_URL = "YOUR_APPS_SCRIPT_WEB_APP_URL_HERE";
 
     let menuData = [];
     let cart = {};
@@ -196,60 +197,38 @@
 
     async function loadMenu() {
       try {
-        const response = await fetch(API_URL);
+        // redirect: 'follow' ensures browser follows Google's 302 redirect URL
+        const response = await fetch(API_URL, { redirect: 'follow' });
+        if (!response.ok) throw new Error('Network response failed');
+        
         menuData = await response.json();
         renderQuickChips();
         renderMenu(menuData);
       } catch (err) {
-        document.getElementById('menu-container').innerText = 'Failed to load menu. Check Web App URL.';
+        console.error(err);
+        document.getElementById('menu-container').innerText = 'Failed to load menu. Check Web App URL or permissions.';
       }
-    }
-
-    function renderQuickChips() {
-      const chipContainer = document.getElementById('quick-chips');
-      chipContainer.innerHTML = '';
-
-      // Get top 4 most used items sorted by frequency
-      const sortedIds = Object.keys(usageCounts).sort((a, b) => usageCounts[b] - usageCounts[a]).slice(0, 4);
-
-      if (sortedIds.length === 0) {
-        chipContainer.style.display = 'none';
-        document.body.style.paddingTop = '80px';
-        return;
-      }
-
-      chipContainer.style.display = 'flex';
-      document.body.style.paddingTop = '125px';
-
-      sortedIds.forEach(id => {
-        const item = menuData.find(i => i.id == id);
-        if (item) {
-          const btn = document.createElement('button');
-          btn.className = 'quick-chip';
-          btn.innerHTML = `⚡ ${item.name}`;
-          btn.onclick = () => updateQty(item.id, 1);
-          chipContainer.appendChild(btn);
-        }
-      });
     }
 
     function renderMenu(items) {
       const container = document.getElementById('menu-container');
       container.innerHTML = '';
 
-      if (items.length === 0) {
-        container.innerHTML = `<div class="no-results">No menu items match your search.</div>`;
+      if (!items || items.length === 0) {
+        container.innerHTML = `<div class="no-results">No menu items found.</div>`;
         return;
       }
 
       items.forEach(item => {
         const qty = cart[item.id] || 0;
+        const itemPrice = typeof item.price === 'number' ? item.price : 0;
+        
         const card = document.createElement('div');
         card.className = 'menu-card';
         card.innerHTML = `
           <div>
             <div class="item-name">${item.name}</div>
-            <div class="item-price">₹${item.price.toFixed(2)}</div>
+            <div class="item-price">₹${itemPrice.toFixed(2)}</div>
           </div>
           <div class="qty-controls">
             ${qty > 0 ? `<button class="btn" onclick="updateQty(${item.id}, -1)">-</button>` : ''}
@@ -260,76 +239,6 @@
         container.appendChild(card);
       });
     }
-
-    function updateQty(id, change) {
-      cart[id] = (cart[id] || 0) + change;
-      if (cart[id] <= 0) delete cart[id];
-
-      // Track usage count when adding items
-      if (change > 0) {
-        usageCounts[id] = (usageCounts[id] || 0) + 1;
-        localStorage.setItem('canteen_item_usage', JSON.stringify(usageCounts));
-        renderQuickChips();
-      }
-
-      renderMenu(getFilteredItems());
-      calculateTotal();
-    }
-
-    function getFilteredItems() {
-      const query = document.getElementById('search').value.toLowerCase().trim();
-      return menuData.filter(i => i.name.toLowerCase().includes(query));
-    }
-
-    function handleSearch() {
-      const query = document.getElementById('search').value;
-      document.getElementById('clear-search').style.display = query ? 'block' : 'none';
-      renderMenu(getFilteredItems());
-    }
-
-    function clearSearch() {
-      const searchInput = document.getElementById('search');
-      searchInput.value = '';
-      document.getElementById('clear-search').style.display = 'none';
-      renderMenu(menuData);
-    }
-
-    function calculateTotal() {
-      let total = 0;
-      Object.keys(cart).forEach(id => {
-        const item = menuData.find(i => i.id == id);
-        if (item) total += item.price * cart[id];
-      });
-      document.getElementById('total-amount').innerText = `₹${total.toFixed(2)}`;
-    }
-
-    async function submitOrder() {
-      if (Object.keys(cart).length === 0) return alert("Select items first!");
-
-      let summary = [];
-      let total = 0;
-      Object.keys(cart).forEach(id => {
-        const item = menuData.find(i => i.id == id);
-        if (item) {
-          summary.push(`${item.name} x${cart[id]}`);
-          total += item.price * cart[id];
-        }
-      });
-
-      fetch(API_URL, {
-        method: "POST",
-        mode: "no-cors",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ itemsSummary: summary.join(", "), total: total })
-      });
-
-      alert("Order saved and total cleared!");
-      cart = {};
-      clearSearch();
-      calculateTotal();
-    }
-
-    loadMenu();
   </script>
 </body>
 </html>
